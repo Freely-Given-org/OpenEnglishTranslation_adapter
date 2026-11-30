@@ -86,8 +86,8 @@ OT_BOOKS_TRADITIONAL = ['GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', 
                         'CH1', 'CH2', 'EZR', 'NEH', 'EST', 'JOB', 'PSA', 'PRO', 'ECC', 'SNG', 'ISA', 'JER',
                         'LAM', 'EZE', 'DAN', 'HOS', 'JOL', 'AMO', 'OBA', 'JNA', 'MIC', 'NAH', 'HAB', 'ZEP',
                         'HAG', 'ZEC', 'MAL']
-DC_BOOKS_TRADITIONAL = ['TOB', 'JDT', 'ESG', 'ESA', 'WIS', 'SIR', 'BAR', 'LJE', 'DAG', 'DNG', 'PAZ', 'SUS',
-                        'BEL', 'MA1', 'MA2', 'MA3', 'MA4', 'GES', 'ES1', 'LES', 'ES2', 'MAN', 'PS2', 'PSS',
+DC_BOOKS_TRADITIONAL = ['TOB', 'JDT', 'ESG', 'ESA', 'WIS', 'SIR', 'BAR', 'LJE', 'DNG', 'PAZ', 'SUS',
+                        'BEL', 'MA1', 'MA2', 'MA3', 'MA4', 'GES', 'LES', 'MAN', 'PS2', 'PSS',
                         'ODE', 'LAO']
 NT_BOOKS_TRADITIONAL = ['MAT', 'MRK', 'LUK', 'JHN', 'ACT', 'ROM', 'CO1', 'CO2', 'GAL', 'EPH', 'PHP', 'COL',
                         'TH1', 'TH2', 'TI1', 'TI2', 'TIT', 'PHM', 'HEB', 'JAM', 'PE1', 'PE2', 'JN1', 'JN2',
@@ -96,8 +96,8 @@ NT_BOOKS_TRADITIONAL = ['MAT', 'MRK', 'LUK', 'JHN', 'ACT', 'ROM', 'CO1', 'CO2', 
 OT_BOOKS_OET = ['GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOB', 'JOS', 'JDG', 'RUT', 'SA1', 'SA2', 'PSA', 'AMO',
                 'HOS', 'KI1', 'KI2', 'CH1', 'CH2', 'PRO', 'ECC', 'SNG', 'JOL', 'MIC', 'ISA', 'ZEP', 'HAB',
                 'JER', 'LAM', 'JNA', 'NAH', 'OBA', 'DAN', 'EZE', 'EZR', 'EST', 'NEH', 'HAG', 'ZEC', 'MAL']
-DC_BOOKS_OET = ['PS2', 'WIS', 'TOB', 'MAN', 'BAR', 'LJE', 'DNG', 'DAG', 'SUS', 'PAZ', 'BEL', 'GES', 'ES1',
-                'LES', 'ES2', 'ESG', 'ESA', 'JDT', 'MA3', 'SIR', 'MA1', 'MA2', 'MA4', 'PSS', 'ODE']
+DC_BOOKS_OET = ['PS2', 'WIS', 'TOB', 'MAN', 'BAR', 'LJE', 'DNG', 'SUS', 'PAZ', 'BEL', 'GES',
+                'LES', 'ESG', 'ESA', 'JDT', 'MA3', 'SIR', 'MA1', 'MA2', 'MA4', 'PSS', 'ODE']
 NT_BOOKS_OET = ['JHN', 'MRK', 'MAT', 'LUK', 'ACT', 'JAM', 'GAL', 'TH1', 'TH2', 'CO1', 'CO2', 'ROM', 'COL',
                 'LAO', # Laodiceans goes after Colossians in the OET order (but it's in the DC section)
                 'PHM', 'EPH', 'PHP', 'TI1', 'TIT', 'PE1', 'PE2', 'TI2', 'HEB', 'JDE', 'JN1', 'JN2', 'JN3', 'REV']
@@ -111,7 +111,7 @@ BOS_TO_USFM = {'SA1': '1SA', 'SA2': '2SA', 'KI1': '1KI', 'KI2': '2KI', 'CH1': '1
                'CO1': '1CO', 'CO2': '2CO', 'TH1': '1TH', 'TH2': '2TH', 'TI1': '1TI', 'TI2': '2TI',
                'PE1': '1PE', 'PE2': '2PE', 'JN1': '1JN', 'JN2': '2JN', 'JN3': '3JN',
                'MA1': '1MA', 'MA2': '2MA', 'MA3': '3MA', 'MA4': '4MA', 'GES': '1ES', 'LES': '2ES',
-               'ES1': '1ES', 'ES2': '2ES', 'ESA': 'ADE', 'PAZ': 'S3Y', 'DNG': 'DAG', 'ODE': 'ODA',
+               'ESA': 'ADE', 'PAZ': 'S3Y', 'DNG': 'DAG', 'ODE': 'ODA',
                'GLS': 'GLO'}
 
 
