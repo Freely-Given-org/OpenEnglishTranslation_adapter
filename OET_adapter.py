@@ -380,7 +380,9 @@ def find_book_files(source, VV):
 # Text conversions
 # ---------------------------------------------------------------------------
 
-WORD_NUMBER_REGEX = re.compile(r'¦[0-9]+')
+# An ESFM word number, e.g. '¦123', or (ESFM v0.7) '¦123+124' where one word translates several source words
+WORD_NUMBER = r'¦[0-9]+(?:\+[0-9]+)*'
+WORD_NUMBER_REGEX = re.compile(WORD_NUMBER)
 APOSTROPHES = "'’"
 NAME_CHARS = r"[^\W_][\w'’\-]*"  # A name token (letters, digits, apostrophes, hyphens)
 
@@ -529,7 +531,7 @@ SPELLING_PROTECT_REGEX = re.compile(r'(\|[^\\]*|\S*(?:https?://|www\.)\S*'
 SPELLING_SKIP_LINE_MARKERS = ('\\id ', '\\ide ', '\\usfm ', '\\rem ESFM', '\\rem WORDTABLE')
 # 'burnt offering(s)' and 'burnt sacrifice(s)' stay as they are
 #   (allowing for word numbers, markers, and the LV's _ and ÷ word joiners)
-BURNT_KEEP_REGEX = re.compile(r'(?:¦[0-9]+)?(?:[\s_÷]|\\\+?[a-z]+[0-9]*\*?|[?+=<>≡&@*#%^$≈])*(?:offering|sacrifice)',
+BURNT_KEEP_REGEX = re.compile(rf'(?:{WORD_NUMBER})?(?:[\s_÷]|\\\+?[a-z]+[0-9]*\*?|[?+=<>≡&@*#%^$≈])*(?:offering|sacrifice)',
                               re.IGNORECASE)
 
 
@@ -606,7 +608,7 @@ def mark_usa_edition(text, BBB, VV, usaEdition):
 
 # --- Yahweh -> the LORD -----------------------------------------------------
 
-YAHWEH_REGEX = re.compile(r"(?<![\w\-])Yahweh((?:['’]s)?)((?:¦[0-9]+)?)(?![\w\-])")
+YAHWEH_REGEX = re.compile(rf"(?<![\w\-])Yahweh((?:['’]s)?)((?:{WORD_NUMBER})?)(?![\w\-])")
 SKIP_LINE_MARKERS_FOR_LORD = ('\\id', '\\ide', '\\usfm', '\\rem', '\\h ', '\\toc', '\\mt', '\\i', '\\periph')
 
 
@@ -733,7 +735,7 @@ class NamesTable:
 
 EXPLANATION_REGEX = re.compile(r' ?\\(\+?)add !(.*?)\\\1add\*(\))?')
 NOT_A_NAME_REGEX = re.compile(r"^(Grk|Heb|Hebrew|Greek|Lat|Latin|Aram|Aramaic|LXX|Syr|Syriac|or|i\.e|e\.g)\b")
-PRECEDING_NAME_REGEX = re.compile(rf"(?<![\w'’\-])({NAME_CHARS})((?:¦[0-9]+)?)((?:\\\+?[a-z]+[0-9]*\*)*)\s*$")
+PRECEDING_NAME_REGEX = re.compile(rf"(?<![\w'’\-])({NAME_CHARS})((?:{WORD_NUMBER})?)((?:\\\+?[a-z]+[0-9]*\*)*)\s*$")
 NAME_TOKEN_REGEX = re.compile(rf"(?<![\w'’\-\\¦])({NAME_CHARS})")
 
 
@@ -1074,7 +1076,7 @@ def make_readme(source, a, name, usaEdition, exported, folders, wordTables):
         lines.append(f'- {"`" + fmt + "/` folder: " if useSubfolders else ""}{formatDescriptions[fmt]}')
     if wordTables:
         lines.append(f'- Word tables ({", ".join(f"`{t}`" for t in wordTables)}) '
-                     'that the ESFM word numbers (like `¦123`) refer to.')
+                     'that the ESFM word numbers (like `¦123`, or `¦123+124` where one word translates several source words) refer to.')
     lines.append('- `LICENSE`: the full licence text.')
     lines.append('')
 
