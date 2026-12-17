@@ -1,4 +1,7 @@
 # OpenEnglishTranslation_adapter
+
+[![Licence](https://img.shields.io/github/license/Freely-Given-org/OpenEnglishTranslation_adapter?label=licence)](https://github.com/Freely-Given-org/OpenEnglishTranslation_adapter/blob/main/LICENSE)
+
 An adapter/exporter to create custom versions of the *Open English Translation of the Bible*
 
 This adapter/exporter is not yet fully tested, so if you have issues or suggestions,
