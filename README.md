@@ -137,7 +137,7 @@ Whenever American spelling is chosen:
 
 These apply to the RV and LV:
 
-- **Included parts:** Unselected parts are removed: book introductions (except in front and back matter books), section headings (including `\ms`, `\mr`, `\r`, `\sr` and the OET-RV’s extra `\zalt_s1` headings), footnotes, and/or cross-references.
+- **Included parts:** Unselected parts are removed: book introductions (except in front and back matter books), section headings (including `\ms`, `\mr`, `\r`, `\sr` and the OET-RV’s extra `\zalts1` headings), footnotes, and/or cross-references.
 - **American spelling:** British spellings are changed using a built-in list (e.g. honour → honor, realise → realize, metre → meter, travelled → traveled, judgement → judgment, towards → toward, grey → gray, axe → ax, burnt → burned but not in ‘burnt offering(s)’ or ‘burnt sacrifice(s)’). Capitalisation is kept, and URLs, filenames and marker attributes aren’t changed. A few words are also changed to American terms: rubbish → garbage, corn → grain, tonnes → metric tons, biscuits → wafers, fortnight → two weeks. ‘Spelt’ becomes ‘spelled’ only where it’s about spelling (not the grain), and ‘Tyre’ (the city) is left alone.
 
 These apply to the OET-RV only:

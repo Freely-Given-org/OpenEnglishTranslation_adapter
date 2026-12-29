@@ -20,7 +20,8 @@ CHANGELOG:
   2026-11-24 Added LICENSE and README.md files to the outputs, plus a program version check
   2026-11-25 Properly remove the ^antithetical and →consequence parallelism markers plus the ⇔reordering marker
   2026-12-29 Handle the \\zuntr (untranslated word) marker, which used to be \\untr,
-             and the OET-RV’s extra headings like \\zalt_s1, which used to be \\rem /s1
+             and the OET-RV’s extra headings, which used to be \\rem /s1
+  2026-12-30 The OET-RV’s extra headings are now \\zalts1, etc.
 """
 import csv
 import datetime
@@ -41,7 +42,7 @@ from tkinter import ttk, messagebox, filedialog
 
 
 PROGRAM_NAME = 'OET Adapter'
-PROGRAM_VERSION = '0.5.3'
+PROGRAM_VERSION = '0.5.4'
 
 APP_FOLDER = Path(__file__).resolve().parent
 GLOBAL_SETTINGS_PATH = APP_FOLDER / 'globalSettings.toml'
@@ -420,7 +421,7 @@ def remove_word_numbers(text):
 # --- Optional parts: book introductions, section headings, footnotes, cross-references ---
 
 INTRO_LINE_REGEX = re.compile(r'\\i(?!de?\b)[a-z]*[0-9]*\b') # \ip, \is1, \io1, \iot, \ie, etc. (but not \id or \ide)
-HEADING_LINE_REGEX = re.compile(r'\\(s[0-9]?|ms[0-9]?|mr|sr|r)\b|\\(?:zalt_|rem /)(s[0-9]?|ms[0-9]?|r)\b')
+HEADING_LINE_REGEX = re.compile(r'\\(s[0-9]?|ms[0-9]?|mr|sr|r)\b|\\(?:zalt|rem /)(s[0-9]?|ms[0-9]?|r)\b')
 FOOTNOTE_REGEX = re.compile(r'\\(f|fe|ef) .*?\\\1\*')
 XREF_REGEX = re.compile(r'\\(x|ex) .*?\\\1\*')
 
@@ -428,7 +429,7 @@ XREF_REGEX = re.compile(r'\\(x|ex) .*?\\\1\*')
 def remove_parts(text, BBB, includedParts):
     """
     Remove book introductions (not in front/back matter books), section headings
-        (including parallel passage references and the OET-RV's extra `\\zalt_s1` headings, which were `\\rem /s1` in older files),
+        (including parallel passage references and the OET-RV's extra `\\zalts1` headings, which were `\\rem /s1` in older files),
         footnotes and/or cross-references, unless they're in includedParts.
     """
     removeIntros = 'intros' not in includedParts and BBB not in FRONT_BOOKS and BBB not in BACK_BOOKS
@@ -611,7 +612,7 @@ def mark_usa_edition(text, BBB, VV, usaEdition):
 # --- Yahweh -> the LORD -----------------------------------------------------
 
 YAHWEH_REGEX = re.compile(rf"(?<![\w\-])Yahweh((?:['’]s)?)((?:{WORD_NUMBER})?)(?![\w\-])")
-SKIP_LINE_MARKERS_FOR_LORD = ('\\id', '\\ide', '\\usfm', '\\rem', '\\zalt_', '\\h ', '\\toc', '\\mt', '\\i', '\\periph')
+SKIP_LINE_MARKERS_FOR_LORD = ('\\id', '\\ide', '\\usfm', '\\rem', '\\zalt', '\\h ', '\\toc', '\\mt', '\\i', '\\periph')
 
 
 def clean_for_context(text):
@@ -780,7 +781,7 @@ def change_to_traditional_names(text, BBB, namesTable):
     #   (so we can use it for any occurrences before the first explanation)
     contextMap = {}
     for line in text.split('\n'):
-        if line.startswith(('\\rem', '\\zalt_')):
+        if line.startswith(('\\rem', '\\zalt')):
             continue
         for match in EXPLANATION_REGEX.finditer(line):
             trad = explanation_traditional_name(match.group(2))
@@ -832,7 +833,7 @@ def change_to_traditional_names(text, BBB, namesTable):
     currentMap = dict(contextMap)
     newLines = []
     for line in text.split('\n'):
-        if line.startswith(('\\rem', '\\zalt_', '\\id', '\\ide', '\\usfm')):
+        if line.startswith(('\\rem', '\\zalt', '\\id', '\\ide', '\\usfm')):
             newLines.append(line)
             continue
         result, pos = '', 0
@@ -889,7 +890,7 @@ ADD_REMOVE_REGEX = re.compile(r'\\(\+?)add \??[' + re.escape(ADD_REMOVE_CHARS) +
 ADD_NAME_REGEX = re.compile(r'\\(\+?)add !')
 ADD_NAME_FIELD_REGEX = re.compile(r' ?\\(\+?)add !.*?\\\1add\*')
 # Custom OET-RV Psalm structure (e.g., '\z1 ', '\zr ') and highlighting (e.g., '\z1hilite …\z1hilite*') markers
-CUSTOM_Z_MARKER_REGEX = re.compile(r'\\\+?z[a-z0-9]+(?:\*| )')
+CUSTOM_Z_MARKER_REGEX = re.compile(r'\\\+?z(?!alt)[a-z0-9]+(?:\*| )') # But not \zalts1, etc., because those whole lines are removed later
 # OET-RV Hebrew parallelism markers start the second (poetry) line of a parallel set:
 #   ≈ synonymous ('\q1 ≈…'), ^ contrasting ('\q1 ^but…'), → consequence ('\q1 →so…')
 #   They come after any paragraph and/or verse marker, e.g., '\q2 \v 4 ≈…' or '\v 12 ^…'
@@ -953,7 +954,7 @@ def esfm_to_usfm(text, VV, code, traditionalNames):
         text = text.replace("'", '’') # Convert apostrophes
         newLines = []
         for line in text.split('\n'):
-            if line.startswith(('\\zalt_', '\\rem /')): # our additional section headings, etc.
+            if line.startswith(('\\zalt', '\\rem /')): # our additional section headings, etc.
                 continue
             if line == '\\ie':
                 newLines.append('\\rem NOTE: This USFM file was exported from the ESFM source file with some loss of features, so don’t edit this derived file.')
