@@ -22,6 +22,7 @@ CHANGELOG:
   2026-12-29 Handle the \\zuntr (untranslated word) marker, which used to be \\untr,
              and the OET-RV’s extra headings, which used to be \\rem /s1
   2026-12-30 The OET-RV’s extra headings are now \\zalts1, etc.
+  2026-12-30 Optionally add Strong’s numbers to USFM exports (in \\w fields)
 """
 import csv
 import datetime
@@ -42,7 +43,7 @@ from tkinter import ttk, messagebox, filedialog
 
 
 PROGRAM_NAME = 'OET Adapter'
-PROGRAM_VERSION = '0.5.4'
+PROGRAM_VERSION = '0.6.0'
 
 APP_FOLDER = Path(__file__).resolve().parent
 GLOBAL_SETTINGS_PATH = APP_FOLDER / 'globalSettings.toml'
@@ -209,6 +210,10 @@ def esfm_exported(answers):
     return answers.get('word_numbers', 'remove') == 'keep' or 'ESFM' in answers.get('formats', ['USFM'])
 
 
+def usfm_exported(answers):
+    return answers.get('word_numbers', 'remove') == 'remove' and 'USFM' in answers.get('formats', ['USFM'])
+
+
 class Question:
     def __init__(self, key, label, prompt, kind, options, default, applies=lambda answers: True, allow_none=False):
         self.key, self.label, self.prompt, self.kind = key, label, prompt, kind
@@ -260,6 +265,10 @@ QUESTIONS = [
              [('all', 'Leave the additional formatting markers'),
               ('essential', 'Just keep the essential ones (simplified like the USFM files)')],
              'all', applies=esfm_exported),
+    Question('strongs', 'Strong’s numbers', 'Do you want Strong’s numbers added to the USFM files?', 'radio',
+             [('none', 'No Strong’s numbers'),
+              ('add', 'Add Strong’s numbers to the USFM files (in \\w fields)')],
+             'none', applies=usfm_exported),
 ]
 QUESTIONS_BY_KEY = {q.key: q for q in QUESTIONS}
 
@@ -278,6 +287,8 @@ def effective_answers(answers):
     result['formats'] = [f for f in ALL_FORMATS if f in result['formats']]
     if 'ESFM' not in result['formats']:
         result['esfm_markers'] = 'all'
+    if 'USFM' not in result['formats']:
+        result['strongs'] = 'none'
     return result
 
 
@@ -304,6 +315,8 @@ def settings_name(answers):
     parts.append('ALLFormats' if a['formats'] == ALL_FORMATS else ''.join(a['formats']))
     if 'ESFM' in a['formats']:
         parts.append('Simple' if a['esfm_markers'] == 'essential' else 'AllMarkers')
+    if a['strongs'] == 'add':
+        parts.append('Strongs')
     return '_'.join(parts)
 
 
@@ -938,14 +951,15 @@ def simplify_markers(text, VV, traditionalNames):
     return remove_parallelism_markers(text)
 
 
-def esfm_to_usfm(text, VV, code, traditionalNames):
+def esfm_to_usfm(text, VV, code, traditionalNames, strongsNumbers=None):
     """
-    Convert ESFM (with word numbers already removed) to plain USFM.
+    Convert ESFM to plain USFM.
+    Any word numbers are removed, or if strongsNumbers (from load_strongs_numbers) is given,
+        they're turned into \\w fields with Strong's numbers.
     Based on convert_OET-LV-RV_ESFM_to_USFM.py in the OET repo.
     """
     text = re.sub(r'^\\rem (ESFM|WORDTABLE) .*\n', '', text, flags=re.MULTILINE)
     text = re.sub(r'^\\id [0-9A-Za-z]{3}', f'\\\\id {code}', text) # USFM abbreviations are uppercase
-    text = WORD_NUMBER_REGEX.sub('', text)
     if VV == 'LV': # Our LV ESFM has no paragraph marker after \c lines
         text = re.sub(r'^\\c ([0-9]{1,3})\n\\v ', r'\\c \1\n\\nb\n\\v ', text, flags=re.MULTILINE)
     text = simplify_markers(text, VV, traditionalNames)
@@ -960,7 +974,108 @@ def esfm_to_usfm(text, VV, code, traditionalNames):
                 newLines.append('\\rem NOTE: This USFM file was exported from the ESFM source file with some loss of features, so don’t edit this derived file.')
             newLines.append(line)
         text = '\n'.join(newLines)
-    return text
+    return add_strongs_numbers(text, strongsNumbers) if strongsNumbers else WORD_NUMBER_REGEX.sub('', text)
+
+
+# --- Strong's numbers in USFM -------------------------------------------------
+# (Based on loadStrongsNumbers() and addStrongsNumbers() in convert_OET-LV-RV_ESFM_to_USFM.py in the OET repo)
+
+STRONGS_WORD_CHARS = r"(?:[^\W_]|[’'ʼˊ˒˓˱˲\-‑\u0300-\u036F])+"
+STRONGS_WORD_REGEX = re.compile( # Group 1 is the word, and group 2 is the word number(s)
+    rf'({STRONGS_WORD_CHARS}(?:/\([^()\s¦]*\))?|\([^()\s¦\\]*\)|[^\s¦\\_=÷“‘—\[*/][^\s¦\\_=÷“‘—\[*]*)¦([0-9]+(?:\+[0-9]+)*)')
+STRONGS_SEPARATOR_REGEX = re.compile(r'[ _=÷/\-]') # Can be between neighbouring words with the same number
+# If only words like these are tagged with the number of a noun, verb, or adjective, then they're just translating
+#   its prefix or suffix, etc., e.g., 'But' in JNA 1:3 where the Hebrew has the conjunction joined onto the verb 'arose'
+#   (Not 'is', 'have', etc., because they're often the actual verb)
+STRONGS_SMALL_WORDS = {'a', 'an', 'the', 'and', 'but', 'so', 'then', 'or', 'now', 'also', 'because', 'that', 'when',
+                       'while', 'as', 'if', 'which', 'who', 'whom', 'whose', 'of', 'to', 'for', 'from', 'in', 'into',
+                       'on', 'at', 'by', 'with', 'like', 'than', 'through', 'i', 'me', 'my', 'we', 'us', 'our', 'you',
+                       'your', 'he', 'him', 'his', 'she', 'her', 'it', 'its', 'they', 'them', 'their', 'there', 'this',
+                       'these', 'those'}
+
+
+def load_strongs_numbers(tableText):
+    """
+    Get the Strong's numbers from the text of an OET-LV word table.
+
+    Returns a list (indexed by word number) of 2-tuples:
+        Strong's number (or an empty string if there isn't one), e.g., 'H3068'
+        True if it's a noun, verb, or adjective
+    The Hebrew table has prefixes, etc. separated by commas (e.g., Strongs 'c,1254 a' and Morphology 'C,Vqw3ms'),
+        so we use the first actual number.
+    The Greek table has an extra digit on the end (and it's not a real Strong's number if that's not zero).
+    The DC table doesn't have Strong's numbers.
+    """
+    lines = tableText.rstrip('\n').split('\n')
+    columns = lines[0].split('\t')
+    results = [('', False)] # Because the header line is word number zero
+    if 'Strongs' in columns: # Hebrew
+        strongsIx, morphologyIx = columns.index('Strongs'), columns.index('Morphology')
+        for line in lines[1:]:
+            fields = line.split('\t')
+            for number, morphology in zip(fields[strongsIx].split(','), fields[morphologyIx].split(',')):
+                if (match := re.match(r'[0-9]+', number)):
+                    results.append((f'H{int(match.group())}', morphology[:1] in ('N', 'V', 'A')))
+                    break
+            else:
+                results.append(('', False))
+    elif 'StrongsExt' in columns: # Greek
+        strongsIx, roleIx = columns.index('StrongsExt'), columns.index('Role')
+        for line in lines[1:]:
+            fields = line.split('\t')
+            number = fields[strongsIx]
+            results.append((f'G{int(number[:-1])}', fields[roleIx] in ('N', 'V', 'A', 'S'))
+                           if re.fullmatch(r'[0-9]+0', number) else ('', False))
+    else:
+        results += [('', False)] * (len(lines) - 1)
+    return results
+
+
+def add_strongs_numbers(text, strongsNumbers):
+    """
+    Turn the ESFM word numbers into USFM word fields with Strong's numbers,
+        e.g., 'Yahweh¦370574' to '\\w Yahweh|strong="H3068"\\w*' ('\\+w' if inside another character field).
+    Neighbouring words with the same number go into the same field, e.g., '\\w to run|strong="H1272"\\w*'.
+    Words with several numbers (e.g., 'Israelis¦25551+25552') get a list, e.g., 'strong="H1121,H3478"'.
+    Any other word numbers are removed.
+    """
+    newLines = []
+    for line in text.split('\n'):
+        groups = [] # Lists of start index, end index, word numbers string, words
+        for match in STRONGS_WORD_REGEX.finditer(line):
+            if groups and groups[-1][2] == match.group(2) \
+            and STRONGS_SEPARATOR_REGEX.fullmatch(line[groups[-1][1]:match.start()]):
+                groups[-1][3] += line[groups[-1][1]:match.start()] + match.group(1)
+                groups[-1][1] = match.end()
+            else:
+                groups.append([match.start(), match.end(), match.group(2), match.group(1)])
+        newLine, lastIndex = '', 0
+        openMarkers = []
+        for startIndex, endIndex, wordNumbers, words in groups:
+            between = line[lastIndex:startIndex]
+            for match in MARKER_REGEX.finditer(between):
+                marker, closing = match.group(2), match.group(3)
+                if marker not in CHARACTER_MARKERS:
+                    continue
+                if not closing:
+                    openMarkers.append(marker)
+                elif marker in openMarkers:
+                    del openMarkers[openMarkers.index(marker):] # Also closes any inside it
+            newLine += between
+            entries = [entry for wordNumber in wordNumbers.split('+')
+                       if int(wordNumber) < len(strongsNumbers) and (entry := strongsNumbers[int(wordNumber)])[0]]
+            if entries and all(isContentWord for _number, isContentWord in entries) \
+            and all(word in STRONGS_SMALL_WORDS for word in re.split(r'[ _=÷/\-]+', words.lower().strip('()'))):
+                entries = [] # See the note at STRONGS_SMALL_WORDS above
+            if entries:
+                plus = '+' if openMarkers else ''
+                numbers = ','.join(dict.fromkeys(number for number, _isContentWord in entries))
+                newLine += f'\\{plus}w {words}|strong="{numbers}"\\{plus}w*'
+            else:
+                newLine += words
+            lastIndex = endIndex
+        newLines.append(newLine + line[lastIndex:])
+    return WORD_NUMBER_REGEX.sub('', '\n'.join(newLines))
 
 
 VPL_SKIP_MARKERS = {'id', 'ide', 'usfm', 'rem', 'h', 'sts', 'periph', 'mr', 'sr', 'r', 'sp', 'cl', 'cp', 'cd',
@@ -1115,6 +1230,11 @@ def make_readme(source, a, name, usaEdition, exported, folders, wordTables):
     if 'ESFM' in a['formats'] and a['esfm_markers'] == 'essential':
         changes.append('In the ESFM files, the additional OET formatting markers were removed '
                        '(like the USFM files).')
+    if a['strongs'] == 'add':
+        changes.append('Strong’s numbers were added to the USFM files in `\\w` fields (e.g., `\\w beginning|strong="H7225"\\w*`), '
+                       'using the ESFM word numbers and the OET-LV word tables. '
+                       'Only words that are linked to the Hebrew or Greek source words have them, '
+                       'and the deuterocanonical books don’t have any.')
     convertedFormats = [fmt for fmt in ('USFM', 'VPL') if fmt in a['formats']]
     if convertedFormats:
         changes.append(f'The {" and ".join(convertedFormats)} files were converted from ESFM, '
@@ -1184,6 +1304,7 @@ def run_export(source, answers, log, keep_gui_alive=lambda: None):
     if usaEdition:
         log('This is a USA edition (only the spelling is changed), so OET isn’t being renamed to ‘Adapted OET’.')
     wordTablesNeeded = set()
+    strongsTables = {} # Word table name -> list of Strong's numbers (only if adding them to USFM)
     foldersUsed = [] # Source text folders (for the LICENSE and README attributions)
     exported = {VV: [] for VV in versions} # VV -> list of exported book codes
     totalFiles = 0
@@ -1211,11 +1332,23 @@ def run_export(source, answers, log, keep_gui_alive=lambda: None):
                 text = mark_usa_edition(text, BBB, VV, usaEdition)
             if not usaEdition:
                 text = add_adapted(text)
+            numberedText, strongsNumbers = text, None
             if a['word_numbers'] == 'keep':
                 for tableName in re.findall(r'^\\rem WORDTABLE (\S+)', text, flags=re.MULTILINE):
                     wordTablesNeeded.add(tableName)
             else:
                 text = remove_word_numbers(text)
+                if a['strongs'] == 'add' and (match := re.search(r'^\\rem WORDTABLE (\S+)', numberedText, flags=re.MULTILINE)):
+                    tableName = match.group(1)
+                    if tableName not in strongsTables:
+                        log(f'  Loading Strong’s numbers from {tableName}…')
+                        try:
+                            strongsTables[tableName] = load_strongs_numbers(
+                                source.read_text(f'{WORD_TABLE_FOLDER}/{tableName}'))
+                        except (OSError, urllib.error.URLError) as err:
+                            log(f'  WARNING: Unable to load {tableName} so no Strong’s numbers can be added: {err}')
+                            strongsTables[tableName] = None
+                    strongsNumbers = strongsTables[tableName]
             written = []
             if 'ESFM' in formats:
                 esfmText = simplify_markers(text, VV, traditionalNames) if a['esfm_markers'] == 'essential' else text
@@ -1225,7 +1358,14 @@ def run_export(source, answers, log, keep_gui_alive=lambda: None):
             if 'USFM' in formats or 'VPL' in formats:
                 usfmText = esfm_to_usfm(text, VV, code, traditionalNames)
                 if 'USFM' in formats:
-                    (formatFolders['USFM'] / f'{prefix}OET-{VV}_{code}.USFM').write_text(usfmText, encoding='utf-8')
+                    usfmOutput = usfmText # (The VPL files are made from the USFM without any Strong's numbers)
+                    if strongsNumbers:
+                        strongsText = esfm_to_usfm(numberedText, VV, code, traditionalNames, strongsNumbers)
+                        if re.sub(r'\\(\+?)w ([^|\\]*)\|strong="[^"]*"\\\1w\*', r'\2', strongsText) == usfmText:
+                            usfmOutput = strongsText
+                        else: # Shouldn't happen, but we don't want the Strong's numbers to change the text
+                            log(f'  WARNING: Unable to add Strong’s numbers to OET-{VV} {BBB}')
+                    (formatFolders['USFM'] / f'{prefix}OET-{VV}_{code}.USFM').write_text(usfmOutput, encoding='utf-8')
                     written.append('USFM')
                 if 'VPL' in formats:
                     vplLines = usfm_to_vpl(usfmText, code, VV)

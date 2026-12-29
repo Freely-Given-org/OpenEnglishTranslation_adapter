@@ -90,6 +90,7 @@ Otherwise, or if you choose **New export settings…**, it asks these questions 
 | Word numbers | Remove them (and the `\rem WORDTABLE` line), or keep them |
 | File types (if word numbers removed) | Any combination of ESFM, USFM (default), VPL |
 | ESFM markers (if ESFM exported) | Leave the additional formatting markers, or just keep the essential ones |
+| Strong’s numbers (if USFM exported) | No Strong’s numbers, or add them to the USFM files in `\w` fields |
 
 If word numbers are kept, only ESFM files are exported.
 
@@ -121,6 +122,12 @@ Click **Run export**. Files are written to `exportedFiles/XXX/` (if that folder 
   - `\add !` name explanations become plain `\add` fields (or are deleted completely when changing back to traditional names).
   - Plain `\add` fields stay (any `?` at the start is removed).
   - The Psalm parallelism (`≈`) and reordering (`⇔`) markers are removed.
+- If Strong’s numbers are chosen, the USFM files get `\w` fields (also based on `convert_OET-LV-RV_ESFM_to_USFM.py`), e.g. `\w beginning|strong="H7225"\w*`, or `\+w` when inside another character field such as `\add` or `\nd`:
+  - The numbers come from the OET-LV word tables that the ESFM word numbers refer to (the first actual number for Hebrew words with prefixes, and only real Strong’s numbers for Greek).
+  - Neighbouring words with the same word number share a field, e.g. `\w the heavens|strong="H8064"\w*`, and words with several word numbers get a list, e.g. `\w Israel|strong="H1121,H3478"\w*`.
+  - Small words like ‘the’ or ‘and’ that are only linked to a noun, verb or adjective (i.e., translating a prefix or suffix) don’t get a field.
+  - Only words linked to the source text have them (about 43% of OET-RV words), and the deuterocanonical books have none because the DC word table has no Strong’s numbers.
+  - The ESFM and VPL files are unchanged by this setting, and the settings name ends with `_Strongs`.
 - ESFM files with "just keep the essential ones" get the same marker changes as the USFM files (but keep everything else ESFM).
 - VPL files have one file per book, with one line per verse like `GEN 1:1<tab>verse text` (Psalm titles go in verse 0). All character formatting markers and the `≈` and `⇔` markers are removed.
 
