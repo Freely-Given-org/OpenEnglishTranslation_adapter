@@ -19,6 +19,8 @@ more than one file type is exported).
 CHANGELOG:
   2026-11-24 Added LICENSE and README.md files to the outputs, plus a program version check
   2026-11-25 Properly remove the ^antithetical and →consequence parallelism markers plus the ⇔reordering marker
+  2026-12-29 Handle the \\zuntr (untranslated word) marker, which used to be \\untr,
+             and the OET-RV’s extra headings like \\zalt_s1, which used to be \\rem /s1
 """
 import csv
 import datetime
@@ -39,7 +41,7 @@ from tkinter import ttk, messagebox, filedialog
 
 
 PROGRAM_NAME = 'OET Adapter'
-PROGRAM_VERSION = '0.5.2'
+PROGRAM_VERSION = '0.5.3'
 
 APP_FOLDER = Path(__file__).resolve().parent
 GLOBAL_SETTINGS_PATH = APP_FOLDER / 'globalSettings.toml'
@@ -388,7 +390,7 @@ NAME_CHARS = r"[^\W_][\w'’\-]*"  # A name token (letters, digits, apostrophes,
 
 # Character markers (opened and closed) -- used to decide whether we need \+nd nesting
 CHARACTER_MARKERS = {'add', 'nd', 'wj', 'bk', 'k', 'qs', 'qac', 'sc', 'em', 'it', 'bd', 'bdit', 'no', 'tl',
-                     'sup', 'untr', 'w', 'pn', 'png', 'addpn', 'ior', 'iqt', 'jmp', 'qt', 'ord', 'sls', 'rq',
+                     'sup', 'zuntr', 'untr', 'w', 'pn', 'png', 'addpn', 'ior', 'iqt', 'jmp', 'qt', 'ord', 'sls', 'rq',
                      'dc', 'sig', 'lit', 'rb', 'wg', 'wh', 'wa', 'ca', 'va', 'vp', 'fig'}
 NOTE_MARKERS = {'f', 'fe', 'ef', 'x', 'ex'}
 MARKER_REGEX = re.compile(r'\\(\+?)([a-z]+[0-9]*)(\*?)')
@@ -418,7 +420,7 @@ def remove_word_numbers(text):
 # --- Optional parts: book introductions, section headings, footnotes, cross-references ---
 
 INTRO_LINE_REGEX = re.compile(r'\\i(?!de?\b)[a-z]*[0-9]*\b') # \ip, \is1, \io1, \iot, \ie, etc. (but not \id or \ide)
-HEADING_LINE_REGEX = re.compile(r'\\(s[0-9]?|ms[0-9]?|mr|sr|r)\b|\\rem /(s[0-9]?|ms[0-9]?|r)\b')
+HEADING_LINE_REGEX = re.compile(r'\\(s[0-9]?|ms[0-9]?|mr|sr|r)\b|\\(?:zalt_|rem /)(s[0-9]?|ms[0-9]?|r)\b')
 FOOTNOTE_REGEX = re.compile(r'\\(f|fe|ef) .*?\\\1\*')
 XREF_REGEX = re.compile(r'\\(x|ex) .*?\\\1\*')
 
@@ -426,7 +428,7 @@ XREF_REGEX = re.compile(r'\\(x|ex) .*?\\\1\*')
 def remove_parts(text, BBB, includedParts):
     """
     Remove book introductions (not in front/back matter books), section headings
-        (including parallel passage references and the OET-RV's extra `\\rem /s1` headings),
+        (including parallel passage references and the OET-RV's extra `\\zalt_s1` headings, which were `\\rem /s1` in older files),
         footnotes and/or cross-references, unless they're in includedParts.
     """
     removeIntros = 'intros' not in includedParts and BBB not in FRONT_BOOKS and BBB not in BACK_BOOKS
@@ -609,7 +611,7 @@ def mark_usa_edition(text, BBB, VV, usaEdition):
 # --- Yahweh -> the LORD -----------------------------------------------------
 
 YAHWEH_REGEX = re.compile(rf"(?<![\w\-])Yahweh((?:['’]s)?)((?:{WORD_NUMBER})?)(?![\w\-])")
-SKIP_LINE_MARKERS_FOR_LORD = ('\\id', '\\ide', '\\usfm', '\\rem', '\\h ', '\\toc', '\\mt', '\\i', '\\periph')
+SKIP_LINE_MARKERS_FOR_LORD = ('\\id', '\\ide', '\\usfm', '\\rem', '\\zalt_', '\\h ', '\\toc', '\\mt', '\\i', '\\periph')
 
 
 def clean_for_context(text):
@@ -778,7 +780,7 @@ def change_to_traditional_names(text, BBB, namesTable):
     #   (so we can use it for any occurrences before the first explanation)
     contextMap = {}
     for line in text.split('\n'):
-        if line.startswith('\\rem'):
+        if line.startswith(('\\rem', '\\zalt_')):
             continue
         for match in EXPLANATION_REGEX.finditer(line):
             trad = explanation_traditional_name(match.group(2))
@@ -830,7 +832,7 @@ def change_to_traditional_names(text, BBB, namesTable):
     currentMap = dict(contextMap)
     newLines = []
     for line in text.split('\n'):
-        if line.startswith(('\\rem', '\\id', '\\ide', '\\usfm')):
+        if line.startswith(('\\rem', '\\zalt_', '\\id', '\\ide', '\\usfm')):
             newLines.append(line)
             continue
         result, pos = '', 0
@@ -946,12 +948,12 @@ def esfm_to_usfm(text, VV, code, traditionalNames):
     if VV == 'LV': # Our LV ESFM has no paragraph marker after \c lines
         text = re.sub(r'^\\c ([0-9]{1,3})\n\\v ', r'\\c \1\n\\nb\n\\v ', text, flags=re.MULTILINE)
     text = simplify_markers(text, VV, traditionalNames)
-    text = text.replace('\\untr ', '').replace('\\untr*', '')
+    text = re.sub(r'\\z?untr[ *]', '', text) # Untranslated words (the marker was \untr in older OET files)
     if VV == 'RV':
         text = text.replace("'", '’') # Convert apostrophes
         newLines = []
         for line in text.split('\n'):
-            if line.startswith('\\rem /'): # our additional section headings, etc.
+            if line.startswith(('\\zalt_', '\\rem /')): # our additional section headings, etc.
                 continue
             if line == '\\ie':
                 newLines.append('\\rem NOTE: This USFM file was exported from the ESFM source file with some loss of features, so don’t edit this derived file.')
